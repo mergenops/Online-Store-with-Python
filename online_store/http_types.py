@@ -8,6 +8,7 @@ from werkzeug.routing import BaseConverter
 OBJECT_ID_PATTERN = "[0-9a-fA-F]{24}"
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+MAX_PAGE = 100_000
 
 
 class ObjectIdConverter(BaseConverter):
@@ -50,7 +51,7 @@ class PageQuerySchema(ma.Schema):
 
     page = ma.fields.Integer(
         load_default=1,
-        validate=ma.validate.Range(min=1),
+        validate=ma.validate.Range(min=1, max=MAX_PAGE),
         metadata={"description": "Sayfa numarası, 1'den başlar"},
     )
     page_size = ma.fields.Integer(

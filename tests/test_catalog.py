@@ -137,7 +137,8 @@ def test_products_are_paged_and_filtered_by_category(
     assert visitor.get(f"/products/category/{category_id}").get_json()["total"] == 5
     assert visitor.get(f"/products/category/{second}").get_json()["total"] == 0
     assert visitor.get(f"/products/category/{UNKNOWN_ID}").status_code == 404
-    assert visitor.get("/products?page_size=1000").status_code == 422
+    for query in ("page_size=1000", "page=0", f"page={10**20}"):
+        assert visitor.get(f"/products?{query}").status_code == 422
 
 
 def test_unknown_products_give_404(admin: FlaskClient) -> None:
