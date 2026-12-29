@@ -1,130 +1,106 @@
-# Online Store
- Online Store created with Flask and other libraries.
+# Online Store with Python
 
-1-)install requirements on cmd: pip install flask Flask-Session pymongo Flask-Testing pytest
+REST API of an online store: accounts, categories, products with stock, and a cart per user.
+Built with [Flask](https://flask.palletsprojects.com), [flask-smorest](https://flask-smorest.readthedocs.io)
+and MongoDB.
 
-2-)install MongoDB.
-Localhost used for this project but you can use Atlas for online host.
+## Run
 
-3-)Run main.py for running app(Use request app for sending request.). Write "pytest" for running automated test.
+Requires Python 3.11 or newer and a MongoDB server (local or Atlas).
 
-Some security measures are: strong password, authentication, manually register as admin with post and role cannot be entered (ineffective if entered), werkzeug.security library is used, if the user is not admin or active user, user cannot access many methods.
+```sh
+pip install -r requirements.txt
+cp .env.example .env    # then set SECRET_KEY, and COOKIE_SECURE=false for local http
+python main.py
+```
 
-if you want use all methods,do the following steps in order.
-Create user,change user's role to 'admin' and is_admin=True from directly DB, login, create category, create product, create cart.
+The API starts on http://127.0.0.1:5000. Interactive documentation is on `/docs`.
 
-You MUST login for many methods, otherwise you will get error.
+| Setting | Default | Meaning |
+|---|---|---|
+| `SECRET_KEY` | none, required | Signs the session cookie, at least 32 characters |
+| `MONGO_URI` | `mongodb://localhost:27017` | MongoDB address |
+| `MONGO_DATABASE` | `online_store` | Database name |
+| `COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only |
 
-also:
-If the product is available and when the same product is wanted to be added, it adds the amount on it. Even if you enter a price, the price does not change. You should use the update_product method to change the price.
+### First admin
 
+New accounts are always clients. Register a user, then give it the admin role from the command line:
 
-# EXAMPLE JSON REQUESTS:
+```sh
+flask --app main promote-admin <username>
+```
 
-# CREATE USER:
-run main.py and request json like: 
+## Endpoints
 
-request link=http://127.0.0.1:5000/register
+| Method and path | Who | What |
+|---|---|---|
+| `POST /register` | Everyone | Create a client account |
+| `POST /login` | Everyone | Log in, sets the session cookie |
+| `POST /logout` | Everyone | Log out |
+| `PUT /users/{id}` | Admin | Activate or deactivate a user |
+| `GET /categories`, `GET /categories/{id}` | Everyone | Read categories |
+| `POST /categories`, `PUT` and `DELETE /categories/{id}` | Admin | Change categories |
+| `GET /products`, `GET /products/category/{id}` | Everyone | Products for sale, paged |
+| `POST /products`, `PUT` and `DELETE /products/{id}` | Admin | Change products |
+| `GET /cart` | Logged in | Own cart with the current total |
+| `POST /cart` | Logged in | Add a product |
+| `PUT` and `DELETE /cart/items/{product_id}` | Logged in | Change the count, remove a product |
+| `DELETE /cart` | Logged in | Empty the cart |
 
+Lists accept `page` and `page_size` (at most 100). Adding a product whose name already exists
+raises its stock and keeps its price; use `PUT` to change the price.
 
-POST /register
+### Example
 
+```sh
+curl -c cookies.txt -H "Content-Type: application/json" \
+  -d '{"username": "<username>", "password": "<password>"}' http://127.0.0.1:5000/login
 
-{
-"username": "JohnnyTaylorise",
-"password": "pW95fJ2@KXb",
-"email": "JohnnyTaylorise@JohnnyTaylorise.com",
-"name": "Johnny",
-"surname": "JohnnyTaylorise"
-}
+curl -b cookies.txt -H "Content-Type: application/json" \
+  -d '{"product_id": "<product id>", "count": 2}' http://127.0.0.1:5000/cart
+```
 
+### Errors
 
+Every error has the same shape. Validation errors also list the fields in `errors`.
 
-POST /login
+```json
+{"detail": "There are not enough pieces in stock.", "code": "OUT_OF_STOCK"}
+```
 
+## Security
 
-{
-  "username": "JohnnyTaylorise",
-  "password": "pW95fJ2@KXb"
-}
+- Passwords are stored as salted hashes and never returned.
+- The role and status of a new account cannot be set by the client.
+- Role and status are read from the database on every request, so a deactivated user is locked out
+  immediately.
+- A cart always belongs to the logged-in user; there is no way to address another user's cart.
 
-POST /logout
+## Code
 
-# CREATE CATEGORY:
-POST /categories
+```
+main.py                 entry point
+online_store/
+  settings.py           settings from environment variables
+  database.py           connection, timeouts, unique indexes
+  security.py           session and access checks
+  errors.py             error types and the JSON error format
+  users/ categories/ products/ carts/
+    routes.py           HTTP layer
+    service.py          business rules and queries
+    schemas.py          request and response validation
+```
 
+## Tests
 
-{
-  "name": "Electronics"
-}
+The tests use an in-memory database, so no MongoDB server is needed.
 
-# UPDATE CATEGORY:
-PUT /categories/{category_id}
+```sh
+pip install -r requirements-dev.txt
+pytest
+```
 
+## License
 
-{
-  "name": "Electronics"
-}
-
-# DELETE CATEGORY:
-DELETE /categories/{category_id}
-(No request body needed)
-
-
-# CREATE PRODUCT:
-
-POST /products
-
-{
-  "name": "MYPHONE12",
-  "amount_in_stock": 10,
-  "price": 999.99,
-  "category_id": "category_id_here"
-}
-
-# UPDATE PRODUCT:
-
-PUT /products/{product_id}
-
-
-{
-  "name": "iPhone 13",
-  "amount_in_stock": 20,
-  "price": 1099.99,
-  "category_id": "category_id_here"
-}
-
-# DELETE PRODUCT:
-DELETE /products/{product_id}
-(No request body needed)
-
-
-# CREATE CART:
-
-POST /cart
-
-{
-  "user_id": "user_id_here",
-  "product_id": "product_id_here",
-  "count": 2
-}
-
-# DELETE 1 ITEM IN CART:
-DELETE /cart/{cart_item_id}
-(No request body needed)
-
-# DELETE ALL CART:
-POST  /cart/clear
-
-# ACTIVE/DEACTIVE USER:
-
-PUT /users/{user_id}
-
-{
-  "is_active": false
-}
-
-# GET CART:
-
-GET /cart/{user_id}
-
+[MIT](LICENSE)
